@@ -1,0 +1,114 @@
+================================================================================
+DOCUMENTACION TECNICA Y FUNCIONAL - TUNING TECH PRO SHOP
+================================================================================
+Autor: Luis Yanez Regil
+Institucion: Universidad IUEM - Licenciatura en Ingenieria en Sistemas y Software
+Repositorio GitHub: https://github.com/Yanezgamer27/tienda-tuning-tech
+Fecha de actualizacion: Diciembre 2026
+================================================================================
+
+1. DESCRIPCION GENERAL DEL PROYECTO
+Tuning Tech Pro Shop es una plataforma web de comercio electronico (e-commerce)
+orientada a la venta de accesorios y autopartes de alto rendimiento y tuning.
+El sistema permite a cualquier visitante consultar el catalogo, filtrar productos
+por categoria o presupuesto, simular cotizaciones con mano de obra de taller y
+confirmar pedidos sin requerir registro ni inicio de sesion de cliente. De forma
+paralela, integra un panel administrativo protegido para la gestion del
+inventario en tiempo real y el seguimiento de las ordenes recibidas.
+
+2. STACK TECNOLOGICO Y ARQUITECTURA
+- Framework Principal: Next.js (App Router) con React y TypeScript.
+- Interfaz y Estilos: Tailwind CSS (diseno oscuro responsivo con paleta zinc
+  y acentos en color ambar).
+- Base de Datos y Autenticacion: Supabase (PostgreSQL en la nube + Supabase Auth).
+- Notificaciones Transaccionales: Resend API (/api/send-email) para el envio de
+  confirmaciones de pedido por correo electronico.
+- Persistencia en Cliente: localStorage del navegador para conservar los
+  articulos del carrito entre recargas.
+- Control de Versiones y Despliegue: Git, GitHub y Vercel.
+
+3. ESTRUCTURA DEL PROYECTO (DIRECTORIOS Y ARCHIVOS)
+- app/page.tsx                -> Tienda principal, buscador, filtros y catalogo.
+- app/layout.tsx              -> Estructura global, barra de navegacion y estilos.
+- app/globals.css             -> Configuracion base de Tailwind CSS.
+- app/cart/page.tsx           -> Carrito de compras, checkout directo y descuento
+                                 automatico de stock en Supabase.
+- app/cotizador/page.tsx      -> Simulador de cotizacion con seleccion de vehiculo
+                                 y mano de obra especializada.
+- app/product/[id]/page.tsx   -> Vista de detalle individual por producto.
+- app/orders/page.tsx         -> Consulta de historial de ordenes.
+- app/login/page.tsx          -> Vista de inicio de sesion.
+- app/admin/login/page.tsx    -> Acceso exclusivo para administradores autorizados.
+- app/admin/page.tsx          -> Panel CRUD de productos y gestion de pedidos.
+- app/api/send-email/route.ts -> Endpoint servidor para envio de correos con Resend.
+- components/ProductModal.tsx -> Modal de vista rapida de producto desde catalogo.
+- components/Toast.tsx        -> Notificaciones visuales flotantes de accion.
+- lib/supabase.ts             -> Cliente de conexion a Supabase mediante variables
+                                 de entorno.
+
+4. MODELO DE BASE DE DATOS EN SUPABASE (POSTGRESQL)
+- Tabla "products" (con RLS deshabilitado para permitir actualizacion directa
+  de existencias en compras sin cuenta de cliente):
+  * id (uuid, PK)
+  * name (text) - Nombre del accesorio
+  * description (text) - Especificaciones tecnicas
+  * price (numeric) - Precio unitario en MXN
+  * category (text) - Iluminacion, Escapes, Rendimiento, Estetica, Audio
+  * stock (int4) - Existencias disponibles en tiempo real
+  * image_url (text) - Enlace a fotografia del producto
+  * created_at (timestamptz) - Fecha de registro
+
+- Tabla "orders":
+  * id (uuid, PK)
+  * customer_name (text)
+  * customer_email (text)
+  * customer_phone (text)
+  * shipping_address (text)
+  * total_amount (numeric)
+  * status (text) - Pendiente / Enviado / Completado
+  * payment_method (text)
+  * created_at (timestamptz)
+
+- Tabla "order_items":
+  * Relaciona cada orden con los productos adquiridos, cantidades y subtotales.
+
+- Tabla "admins":
+  * id (uuid, PK), username (text), email (text) - Lista blanca de correos
+    autorizados para acceder al panel administrativo (/admin).
+
+5. REGLAS DE NEGOCIO Y FUNCIONALIDADES CLAVE
+A) Compra directa sin friccion (Sin Login de Cliente):
+   - El flujo de compra permite que cualquier usuario agregue piezas al carrito
+     desde el catalogo, la vista rapida (ProductModal), la vista de detalle o
+     el cotizador, capture sus datos de envio y confirme su pedido sin crear
+     una cuenta.
+
+B) Control de Inventario en Tiempo Real y Estado SOLD OUT:
+   - Cada producto muestra las unidades disponibles en tiempo real.
+   - Al confirmar una compra en /cart, el sistema registra la orden en "orders"
+     y descuenta automaticamente las unidades adquiridas en la tabla "products".
+   - Cuando el campo "stock" llega a 0, el producto deshabilita los botones de
+     compra en el catalogo y en el modal, mostrando la etiqueta "SOLD OUT".
+
+C) Cotizador de Instalacion en Taller (/cotizador):
+   - Calcula el presupuesto total sumando el precio del accesorio seleccionado
+     mas el costo de instalacion segun el tipo de vehiculo (Sedan/Hatchback,
+     SUV/Camioneta o Deportivo de alta gama).
+   - Permite enviar la cotizacion directamente al carrito conservando el ID
+     del producto para descontar su inventario al finalizar la compra.
+
+D) Panel Administrativo Protegido (/admin):
+   - Protegido mediante Supabase Auth y validacion de correo contra la tabla
+     "admins".
+   - Permite registrar nuevos productos, editar precios y descripciones,
+     reabastecer stock, eliminar articulos y actualizar el estatus de los
+     pedidos recibidos.
+
+6. CONFIGURACION DE SEGURIDAD Y DESPLIEGUE
+- Variables de entorno protegidas mediante .gitignore (.env.local excluido del
+  repositorio publico en GitHub):
+  * NEXT_PUBLIC_SUPABASE_URL
+  * NEXT_PUBLIC_SUPABASE_ANON_KEY
+  * RESEND_API_KEY
+- Despliegue continuo conectado desde la rama "main" de GitHub hacia Vercel.
+================================================================================
